@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Site Analytics Dashboard</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 { margin-bottom: 8px; font-size: 1.5rem; }
+    .subtitle {
+      color: #94a3b8;
+      font-size: 0.875rem;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .error-banner {
+      display: none;
+      background: #7f1d1d;
+      border: 1px solid #ef4444;
+      color: #fecaca;
+      padding: 12px 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      max-width: 1040px;
+      width: 100%;
+      font-size: 0.9rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 16px;
+      width: 100%;
+      max-width: 1040px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 22px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .label {
+      color: #94a3b8;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+    .value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #38bdf8;
+      word-break: break-word;
+    }
+    .reset-btn {
+      background: #334155;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .reset-btn:hover:not(:disabled) { background: #475569; }
+    .reset-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #22c55e;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Live Visitor Analytics</h1>
+  <div class="subtitle">
+    <span><span class="live-dot"></span>Google Sheets Connected</span>
+    <span>•</span>
+    <span id="refreshTimer">Syncing...</span>
+  </div>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <div class="grid">
+    <div class="card">
+      <div>
+        <div class="label">Active Viewers</div>
+        <div class="value" id="activeViewers">0</div>
+      </div>
+      <button class="reset-btn" type="button" data-field="activeViewers">Reset Active</button>
+    </div>
+
+    <div class="card">
+      <div>
+        <div class="label">All-Time Viewers</div>
+        <div class="value" id="totalViewers">0</div>
+      </div>
+      <button class="reset-btn" type="button" data-field="totalViewers">Reset Total</button>
+    </div>
+
+    <div class="card">
+      <div>
+        <div class="label">Longest Active Session</div>
+        <div class="value" id="longestActive">0s</div>
+      </div>
+      <button class="reset-btn" type="button" data-field="longestActive">Reset Session</button>
+    </div>
+
+    <div class="card">
+      <div>
+        <div class="label">Top Browser</div>
+        <div class="value" id="popularBrowser">None yet</div>
+      </div>
+      <button class="reset-btn" type="button" data-field="popularBrowser">Reset Browser</button>
+    </div>
+
+    <div class="card">
+      <div>
+        <div class="label">Top Device</div>
+        <div class="value" id="popularDevice">None yet</div>
+      </div>
+      <button class="reset-btn" type="button" data-field="popularDevice">Reset Device</button>
+    </div>
+  </div>
+
+  <script>
+    const WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbweUE5GVLTandnKussmXLCnzt2rMc7K-de1KezKis6pkI6KTfUYipB6YxVH5lnCj-xq/exec';
+    let lastRefreshTime = null;
+
+    function formatDuration(totalSeconds) {
+      if (!totalSeconds || totalSeconds <= 0) return '0s';
+      const mins = Math.floor(totalSeconds / 60);
+      const secs = totalSeconds % 60;
+      return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+    }
+
+    setInterval(() => {
+      if (!lastRefreshTime) return;
+      const secondsAgo = Math.floor((Date.now() - lastRefreshTime) / 1000);
+      document.getElementById('refreshTimer').textContent = `Last refreshed: ${secondsAgo}s ago`;
+    }, 1000);
+
+    async function fetchStats() {
+      const errorBanner = document.getElementById('errorBanner');
+      try {
+        const response = await fetch(WEBHOOK_URL, { method: 'GET', redirect: 'follow' });
+        const data = await response.json();
+        if (data.status === 'error') throw new Error(data.message);
+
+        errorBanner.style.display = 'none';
+        lastRefreshTime = Date.now();
+        document.getElementById('refreshTimer').textContent = 'Last refreshed: 0s ago';
+
+        document.getElementById('activeViewers').textContent = data.activeViewers;
+        document.getElementById('totalViewers').textContent = data.totalViewers;
+        document.getElementById('longestActive').textContent = formatDuration(data.longestActiveSeconds);
+        document.getElementById('popularBrowser').textContent = data.popularBrowser;
+        document.getElementById('popularDevice').textContent = data.popularDevice;
+      } catch (err) {
+        errorBanner.style.display = 'block';
+        errorBanner.textContent = 'Error: ' + err.message;
+      }
+    }
+
+    async function resetField(field, btnEl) {
+      const originalText = btnEl.textContent;
+      btnEl.disabled = true;
+      btnEl.textContent = 'Resetting...';
+
+      try {
+        await fetch(WEBHOOK_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'reset', field: field })
+        });
+
+        setTimeout(async () => {
+          await fetchStats();
+          btnEl.disabled = false;
+          btnEl.textContent = originalText;
+        }, 700);
+      } catch (err) {
+        btnEl.disabled = false;
+        btnEl.textContent = originalText;
+      }
+    }
+
+    document.querySelectorAll('.reset-btn').forEach(btn => {
+      btn.addEventListener('click', () => resetField(btn.dataset.field, btn));
+    });
+
+    fetchStats();
+    setInterval(fetchStats, 10000);
+  </script>
+
+</body>
+</html>
